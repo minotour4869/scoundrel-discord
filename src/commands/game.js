@@ -18,22 +18,14 @@ const deck = Array.prototype.concat(
             .setEmoji(suitEmojis[suit])
             .setDisabled(false)
     )),
-    ranks.slice(-4, -1).flatMap((rank, i) => suits.slice(0, -1).map(suit => 
+    ranks.slice(-4).flatMap((rank, i) => suits.slice(0, 2).map(suit => 
         new ButtonBuilder()
             .setCustomId(`${i + 11}-${suit}`)
             .setStyle(ButtonStyle.Success)
             .setLabel(rank)
             .setEmoji(suitEmojis[suit])
             .setDisabled(false)
-    )),
-    ranks.slice(-1).flatMap((rank, i) => suits.slice(0, -2).map(suit => 
-        new ButtonBuilder()
-            .setCustomId(`${i + 14}-${suit}`)
-            .setStyle(ButtonStyle.Success)
-            .setLabel(rank)
-            .setEmoji(suitEmojis[suit])
-            .setDisabled(false)
-    )),
+    ))
 )
 
 export default {
@@ -126,7 +118,7 @@ export default {
                             let score = 0
                             for (const b of hand) {
                                 const [v, s] = b.data.custom_id.split('-')
-                                if (suits.slice(0, 2).includes(s)) score -= v
+                                if (suits.slice(0, 2).includes(s) && !b.data.disabled) score -= v
                             }
                             for (const b of playDeck) {
                                 const [v, s] = b.data.custom_id.split('-')
@@ -155,13 +147,14 @@ Score: **${score}**`)
                     if (playDeck.length < 3) {
                         // victory
                         let score = playerHealth
+                        hand.push(...playDeck)
+                        const [lv, ls] = hand[hand.length - 1].data.custom_id.split('-')
+                        if (ls === 'hearts') score += Number(lv)
                         info.setContent(`:trophy: **VICTORY!**
 Score: **${score}**`)
 
                         await interaction.editReply({
-                            components: [
-                                info
-                            ]
+                            components: [info]
                         })
                         playerCompleted = 1
                         return
