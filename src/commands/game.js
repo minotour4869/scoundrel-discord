@@ -1,4 +1,5 @@
 import { SlashCommandBuilder, ButtonBuilder, ButtonStyle, MessageFlags, TextDisplayBuilder, ActionRowBuilder, Emoji, ComponentType } from "discord.js";
+import { Leaderboard } from "../db/high_score.js";
 
 const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A']
 const suits = ['clubs', 'spades', 'diamonds', 'hearts']
@@ -30,7 +31,7 @@ const deck = Array.prototype.concat(
 
 export default {
     data: new SlashCommandBuilder()
-        .setName('new-game')
+        .setName('scoundrel')
         .setDescription('Start a new game of scoundrel'),
     async execute(interaction) {
         await interaction.deferReply()
@@ -113,8 +114,14 @@ export default {
                             value = Math.max(value - weapon.strength, 0)
                         }
                         playerHealth -= value
-                        if (playerHealth < 0) {
+                        if (playerHealth <= 0) {
                             // game over
+                            const pbScore = await Leaderboard.max('score', {
+                                where: {
+                                    userId: interaction.user.id
+                                }
+                            })
+
                             let score = 0
                             for (const b of hand) {
                                 const [v, s] = b.data.custom_id.split('-')
@@ -124,8 +131,20 @@ export default {
                                 const [v, s] = b.data.custom_id.split('-')
                                 if (suits.slice(0, 2).includes(s)) score -= v
                             }
-                            info.setContent(`:skull: **GAME OVER**
-Score: **${score}**`)
+                            const currentScore = await Leaderboard.create({
+                                userId: interaction.user.id,
+                                userName: interaction.user.displayName,
+                                score: score
+                            })
+                            let pbString
+                            if (pbScore === null || pbScore < score) {
+                                pbString = '**NEW HIGHSCORE**'
+                            } else {
+                                pbString = `Personal best: ${pbScore}`
+                            }
+                            info.setContent(`# :skull: **GAME OVER**
+Score: **${score}**
+${pbString}`)
                             await interaction.editReply({
                                 components: [info]
                             })
@@ -146,12 +165,31 @@ Score: **${score}**`)
                 if (handSize <= 1) {
                     if (playDeck.length < 3) {
                         // victory
+                        const pbScore = await Leaderboard.max('score', {
+                            where: {
+                                userId: interaction.user.id
+                            }
+                        })
+
                         let score = playerHealth
                         hand.push(...playDeck)
                         const [lv, ls] = hand[hand.length - 1].data.custom_id.split('-')
                         if (ls === 'hearts') score += Number(lv)
-                        info.setContent(`:trophy: **VICTORY!**
-Score: **${score}**`)
+                        const currentScore = await Leaderboard.create({
+                            userId: interaction.user.id,
+                            userName: interaction.user.displayName,
+                            score: score
+                        })
+                        let pbString
+                        if (pbScore === null || pbScore < score) {
+                            pbString = '**NEW HIGHSCORE**'
+                        } else {
+                            pbString = `Personal best: ${pbScore}`
+                        }
+
+                        info.setContent(`# :trophy: **VICTORY!**
+Score: **${score}**
+${pbString}`)
 
                         await interaction.editReply({
                             components: [info]
